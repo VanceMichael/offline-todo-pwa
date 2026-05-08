@@ -154,23 +154,13 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useTaskStore } from '../stores/taskStore'
+import { useFilter } from '../composables/useFilter'
+import { useTaskFormatters } from '../composables/useTaskFormatters'
+import { useTaskActions } from '../composables/useTaskActions'
 
 const taskStore = useTaskStore()
-
-const filters = ref({
-  isCompleted: undefined,
-  categoryId: '',
-  priority: '',
-  tag: ''
-})
-
-const filteredTasks = ref([])
-const showDeleteModal = ref(false)
-const taskToDelete = ref(null)
-
 const {
   tasks,
   categories,
@@ -181,105 +171,9 @@ const {
   highPriorityTasks
 } = storeToRefs(taskStore)
 
-const availableTags = computed(() => {
-  const allTags = new Set()
-  tasks.value.forEach(task => {
-    if (task.tags && task.tags.length > 0) {
-      task.tags.forEach(tag => allTags.add(tag))
-    }
-  })
-  return Array.from(allTags).map(tag => ({ name: tag }))
-})
-
-const {
-  loadTasks,
-  toggleTaskCompletion,
-  deleteTask: deleteTaskFromStore
-} = taskStore
-
-function applyFilters() {
-  let result = [...tasks.value]
-  
-  if (filters.value.isCompleted !== undefined) {
-    result = result.filter(t => t.isCompleted === filters.value.isCompleted)
-  }
-  
-  if (filters.value.categoryId) {
-    result = result.filter(t => t.categoryId === Number(filters.value.categoryId))
-  }
-  
-  if (filters.value.priority) {
-    result = result.filter(t => t.priority === filters.value.priority)
-  }
-  
-  if (filters.value.tag) {
-    result = result.filter(t => t.tags && t.tags.includes(filters.value.tag))
-  }
-  
-  filteredTasks.value = result
-}
-
-function getPriorityLabel(priority) {
-  const labels = {
-    high: '高优先级',
-    medium: '中优先级',
-    low: '低优先级'
-  }
-  return labels[priority] || '默认'
-}
-
-function getCategoryName(categoryId) {
-  const category = categories.value.find(c => c.id === categoryId)
-  return category ? category.name : '未分类'
-}
-
-function formatDate(dateString) {
-  const date = new Date(dateString)
-  return date.toLocaleDateString('zh-CN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit'
-  })
-}
-
-function isOverdue(task) {
-  if (task.isCompleted || !task.dueDate) return false
-  const today = new Date().toISOString().split('T')[0]
-  return task.dueDate < today
-}
-
-async function toggleTask(task) {
-  await toggleTaskCompletion(task.id)
-  applyFilters()
-}
-
-function confirmDelete(task) {
-  taskToDelete.value = task
-  showDeleteModal.value = true
-}
-
-function cancelDelete() {
-  showDeleteModal.value = false
-  taskToDelete.value = null
-}
-
-async function deleteTask() {
-  if (taskToDelete.value) {
-    await deleteTaskFromStore(taskToDelete.value.id)
-    applyFilters()
-  }
-  cancelDelete()
-}
-
-watch(tasks, () => {
-  applyFilters()
-}, { deep: true })
-
-onMounted(() => {
-  applyFilters()
-})
+const { filters, filteredTasks, availableTags, applyFilters } = useFilter()
+const { getPriorityLabel, getCategoryName, formatDate, isOverdue } = useTaskFormatters()
+const { showDeleteModal, taskToDelete, toggleTask, confirmDelete, cancelDelete, deleteTask } = useTaskActions(applyFilters)
 </script>
 
 <style scoped>
